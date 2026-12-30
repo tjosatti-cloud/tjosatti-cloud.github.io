@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كتالوج المحل</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:#faf7f2;color:#2b2118}
+header{background:linear-gradient(135deg,#3d2b1f,#6b4a2f);color:#fff;padding:28px 18px;text-align:center}
+header h1{font-size:26px;margin-bottom:6px}
+header p{opacity:.85;font-size:14px}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+.search{width:100%;padding:12px 14px;border:1px solid #e2d5c3;border-radius:12px;font-size:16px;background:#fff;margin-bottom:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.chip{padding:8px 16px;border-radius:999px;border:1px solid #d8c6ab;background:#fff;cursor:pointer;font-size:14px}
+.chip.on{background:#6b4a2f;color:#fff;border-color:#6b4a2f}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{background:#fff;border:1px solid #eee0cb;border-radius:16px;padding:16px;text-align:center}
+.card .em{font-size:44px;margin-bottom:8px}
+.card h3{font-size:15px;margin-bottom:4px}
+.card .size{color:#8a7a63;font-size:13px}
+.card .price{font-weight:700;color:#6b4a2f;margin:8px 0;font-size:17px}
+.btn{display:block;background:#25d366;color:#fff;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;font-size:14px}
+.state{text-align:center;padding:70px 20px}
+.state .em{font-size:56px;margin-bottom:14px}
+.state h2{margin-bottom:8px}
+.state p{color:#8a7a63;line-height:1.7}
+footer{text-align:center;color:#b3a284;font-size:12px;padding:22px}
+</style>
+</head>
+<body>
+<div id="app"><div class="state"><div class="em">⏳</div><p>جارٍ التحميل…</p></div></div>
+<footer>كتالوج واتساب — رابط واحد لمنتجات محلك</footer>
+<script>
+const slug = new URLSearchParams(location.search).get('shop') || 'dar-aloud';
+let shop=null, cat='الكل', q='';
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function stateView(em,title,text){
+  document.getElementById('app').innerHTML =
+    `<div class="state"><div class="em">${em}</div><h2>${title}</h2><p>${text}</p></div>`;
+}
+function render(){
+  const cats=['الكل',...shop.categories];
+  const items=shop.products.filter(p=>(cat==='الكل'||p.category===cat)&&(p.name.includes(q)||p.category.includes(q)));
+  document.title=shop.name+' — الكتالوج';
+  document.getElementById('app').innerHTML=`
+  <header><h1>${esc(shop.name)}</h1><p>${esc(shop.tagline||'')}</p></header>
+  <div class="wrap">
+    <input class="search" placeholder="ابحث عن منتج…" value="${esc(q)}" oninput="q=this.value;render();const i=document.querySelector('.search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
+    <div class="chips">${cats.map(c=>`<button class="chip ${c===cat?'on':''}" onclick="cat='${esc(c)}';render()">${esc(c)}</button>`).join('')}</div>
+    <div class="grid">${items.map(p=>{
+      const msg=encodeURIComponent(`سلام عليكم، أبغى أطلب: ${p.name} (${p.size}) بسعر ${p.price} ريال`);
+      return `<div class="card"><div class="em">${p.emoji||'🛍️'}</div><h3>${esc(p.name)}</h3><div class="size">${esc(p.size||'')}</div><div class="price">${p.price} ريال</div><a class="btn" href="https://wa.me/${shop.whatsapp}?text=${msg}">اطلب بالواتساب</a></div>`;
+    }).join('')||'<p style="text-align:center;color:#8a7a63">لا توجد منتجات مطابقة</p>'}</div>
+  </div>`;
+}
+async function boot(){
+  try{
+    const [shops,subs]=await Promise.all([
+      fetch('shops.json').then(r=>r.json()),
+      fetch('subscriptions.json').then(r=>r.json())
+    ]);
+    shop=shops[slug];
+    if(!shop){stateView('🔍','الكتالوج غير موجود','تأكد من الرابط أو تواصل مع المحل مباشرة.');return;}
+    const sub=subs[slug];
+    const now=new Date(); now.setHours(0,0,0,0);
+    let ok=false;
+    if(sub&&sub.active){
+      const exp=new Date(sub.expires+'T00:00:00');
+      const graceEnd=new Date(exp); graceEnd.setDate(graceEnd.getDate()+(sub.grace_days||0));
+      ok=now<=graceEnd;
+    }
+    if(!ok){stateView('⏸️','هذا الكتالوج متوقف مؤقتاً','الكتالوج غير متاح حالياً. للطلب أو الاستفسار تواصل مع المحل مباشرة.');return;}
+    render();
+  }catch(e){stateView('⚠️','حدث خطأ','حاول تحديث الصفحة بعد قليل.');}
+}
+boot();
+</script>
+</body>
+</html>
